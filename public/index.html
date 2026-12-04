@@ -186,11 +186,12 @@
       var player = esc(r.player || '-'), team = esc(r.team || ''), name = esc(r.name || '-');
       var job = esc(String(r.jobs || 'default').trim());
       var online = on(r.online_status);
-      var battle = on(r.party_statusx)
-        ? (r.fresh
-            ? '<span class="badge active"><span></span>🚴Runing..</span>'
-            : '<span class="badge" style="background:#555;color:#ccc;"><span></span>⏸ หยุดทำงาน</span>')
-        : (on(r.party_status) ? '🌟' : '');
+      var partyOn = on(r.party_statusx) || on(r.party_status);
+      var battle = (partyOn && r.running)
+        ? '<span class="badge active" title="เหลือ ' + r.run_left + ' นาที"><span></span>🚴Runing..</span>'
+        : (on(r.party_statusx)
+            ? '<span class="badge" style="background:#555;color:#ccc;"><span></span>⏸ หยุดทำงาน</span>'
+            : (on(r.party_status) ? '🌟' : ''));
       var min = Number(r.auto_battle || 0) || 0;
       var width = Math.min(Math.round(min / 360 * 100), 100);
       var bar = min > 120 ? 'green-bar' : 'yellow-bar';
