@@ -187,7 +187,9 @@
       var job = esc(String(r.jobs || 'default').trim());
       var online = on(r.online_status);
       var battle = on(r.party_statusx)
-        ? '<span class="badge active"><span></span>🚴Runing..</span>'
+        ? (r.fresh
+            ? '<span class="badge active"><span></span>🚴Runing..</span>'
+            : '<span class="badge" style="background:#555;color:#ccc;"><span></span>⏸ หยุดทำงาน</span>')
         : (on(r.party_status) ? '🌟' : '');
       var min = Number(r.auto_battle || 0) || 0;
       var width = Math.min(Math.round(min / 360 * 100), 100);
