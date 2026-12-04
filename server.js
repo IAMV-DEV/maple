@@ -32,9 +32,6 @@ pool.pool.on('connection', (conn) => conn.query("SET time_zone = '+00:00'"));
 // ---------------------------------------------------------------------------
 const ACCOUNTS_SQL = 'SELECT * FROM accounts WHERE active = 1 ORDER BY act_date DESC'; // อัพเดทล่าสุดอยู่บนสุด (NULL อยู่ล่างสุด)
 
-// act_date เก่ากว่านี้ (วินาที) = บอตหยุดรายงาน -> ไม่ถือว่า Running  (ตั้งใน .env: RUN_WINDOW_SECONDS)
-const RUN_WINDOW_S = Number(process.env.RUN_WINDOW_SECONDS || 600);
-
 // ชื่อคอลัมน์ที่เป็นไปได้ (เลือกอันแรกที่มีอยู่จริงในตาราง) -> ชื่อมาตรฐานที่หน้าเว็บใช้
 const ALIASES = {
   player:         ['player'],
@@ -78,11 +75,14 @@ function normalize(row) {
   }
   o.online_status = flag(o.online_status);
 
-  // อายุของ act_date เทียบกับ "ตอนนี้" (เทียบเป็น timestamp จึงไม่ขึ้นกับ timezone ของเครื่อง/เซิร์ฟเวอร์)
+  // Running = ยังอยู่ในช่วง auto_battle (นาที) นับจาก act_date (เวลาจริง) เทียบกับเวลาปัจจุบัน
+  //   สิ้นสุด = act_date + auto_battle นาที ; ตัวอย่าง act_date 23:48:55 + 410 นาที = Running ถึง 06:38:55
   const rawAct = pick(row, ALIASES.act_date);
   const actMs = rawAct ? new Date(rawAct).getTime() : NaN;
-  o.act_age = Number.isFinite(actMs) ? Math.max(0, Math.round((Date.now() - actMs) / 1000)) : null;
-  o.fresh = o.act_age !== null && o.act_age <= RUN_WINDOW_S ? 1 : 0; // 1 = act_date ยังใหม่ (Running ตามเวลาไทยปัจจุบัน)
+  const abMin = num(o.auto_battle);
+  const leftMs = Number.isFinite(actMs) ? actMs + abMin * 60000 - Date.now() : -1;
+  o.run_left = leftMs > 0 ? Math.ceil(leftMs / 60000) : 0; // นาทีที่เหลือ
+  o.running = abMin > 0 && o.run_left > 0 ? 1 : 0;
 
   return o;
 }
