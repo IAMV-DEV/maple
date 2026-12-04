@@ -32,6 +32,9 @@ pool.pool.on('connection', (conn) => conn.query("SET time_zone = '+00:00'"));
 // ---------------------------------------------------------------------------
 const ACCOUNTS_SQL = 'SELECT * FROM accounts WHERE active = 1 ORDER BY act_date DESC'; // อัพเดทล่าสุดอยู่บนสุด (NULL อยู่ล่างสุด)
 
+// act_date เก่ากว่านี้ (วินาที) = บอตหยุดรายงาน -> ไม่ถือว่า Running  (ตั้งใน .env: RUN_WINDOW_SECONDS)
+const RUN_WINDOW_S = Number(process.env.RUN_WINDOW_SECONDS || 600);
+
 // ชื่อคอลัมน์ที่เป็นไปได้ (เลือกอันแรกที่มีอยู่จริงในตาราง) -> ชื่อมาตรฐานที่หน้าเว็บใช้
 const ALIASES = {
   player:         ['player'],
@@ -74,6 +77,13 @@ function normalize(row) {
     o[std] = v instanceof Date ? hms(v) : (typeof v === 'bigint' ? Number(v) : v);
   }
   o.online_status = flag(o.online_status);
+
+  // อายุของ act_date เทียบกับ "ตอนนี้" (เทียบเป็น timestamp จึงไม่ขึ้นกับ timezone ของเครื่อง/เซิร์ฟเวอร์)
+  const rawAct = pick(row, ALIASES.act_date);
+  const actMs = rawAct ? new Date(rawAct).getTime() : NaN;
+  o.act_age = Number.isFinite(actMs) ? Math.max(0, Math.round((Date.now() - actMs) / 1000)) : null;
+  o.fresh = o.act_age !== null && o.act_age <= RUN_WINDOW_S ? 1 : 0; // 1 = act_date ยังใหม่ (Running ตามเวลาไทยปัจจุบัน)
+
   return o;
 }
 
